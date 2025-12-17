@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Result</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f8f9fa; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #007bff; padding-bottom: 20px; }
+        .result-card { background: #e9f7fe; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+        .result-item { margin: 10px 0; font-size: 18px; }
+        .score { font-size: 24px; font-weight: bold; color: #007bff; }
+        .question-block { border: 1px solid #ddd; padding: 15px; margin: 15px 0; border-radius: 5px; }
+        .correct-answer { color: green; font-weight: bold; }
+        .user-answer { color: #666; }
+        .btn { display: inline-block; padding: 10px 20px; margin: 10px 5px; text-decoration: none; border-radius: 5px; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Тест нәтижесі</h1>
+        </div>
+        
+        <div class="result-card">
+            <h2>Студент: {{ result.student.get_full_name|default:result.student.username }}</h2>
+            <div class="result-item">Тест атауы: {{ result.test.title }}</div>
+            <div class="result-item">Балл: <span class="score">{{ result.correct_answers }} / {{ result.total_questions }}</span></div>
+            <div class="result-item">Үлесі: {{ result.score|floatformat:2 }}%</div>
+            <div class="result-item">Уақыты: {{ result.completed_at|date:"d.m.Y H:i" }}</div>
+        </div>
+
+        <h2>Сұрақтар мен жауаптар:</h2>
+        {% for answer in answers %}
+        <div class="question-block">
+            <h3>Сұрақ {{ forloop.counter }}: {{ answer.question.text }}</h3>
+            <p class="user-answer">Сіздің жауабыңыз: 
+                {% if answer.answer %}
+                    {{ answer.answer.text }}
+                {% elif answer.answer_text %}
+                    {{ answer.answer_text }}
+                {% else %}
+                    Жауап берілмеген
+                {% endif %}
+            </p>
+            
+            {% if result.test.test_type == 'closed' %}
+            <p class="correct-answer">
+                Дұрыс жауап: 
+                {% for answer_option in answer.question.answers.all %}
+                    {% if answer_option.is_correct %}
+                        {{ answer_option.text }}
+                    {% endif %}
+                {% empty %}
+                    Дұрыс жауап белгіленбеген
+                {% endfor %}
+            </p>
+            {% endif %}
+            
+            <p style="color: {% if answer.is_correct %}green{% else %}red{% endif %};">
+                {% if answer.is_correct %}Дұрыс{% else %}Қате{% endif %}
+            </p>
+        </div>
+        {% endfor %}
+        
+        <div style="text-align: center; margin-top: 30px;">
+            <a href="{% url 'dashboard' %}" class="btn btn-primary">Басты бетке қайту</a>
+            <a href="{% url 'student_results' %}" class="btn btn-primary">Нәтижелер тізімі</a>
+            <a href="javascript:history.back()" class="btn btn-secondary">⬅Артқа</a>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,225 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}{{ group.name }} - Группа ақпараты{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="{% url 'admin_groups' %}" class="btn btn-outline-secondary mb-2">
+                <i class="fas fa-arrow-left me-2"></i>Группаларға оралу
+            </a>
+            <h2 class="mb-0">{{ group.name }}</h2>
+            <p class="text-muted mb-0">Группа ID: {{ group.id }}</p>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#editGroupModal">
+                <i class="fas fa-edit me-2"></i>Өңдеу
+            </button>
+            <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deleteGroupModal">
+                <i class="fas fa-trash me-2"></i>Жою
+            </button>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="h1 text-primary mb-0">{{ student_count }}</div>
+                            <p class="text-muted mb-0">Студент</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="h1 text-success mb-0">{{ test_count }}</div>
+                            <p class="text-muted mb-0">Тест</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card shadow-sm mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-graduation-cap me-2"></i>Студенттер</h5>
+                </div>
+                <div class="card-body">
+                    {% if students %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Пайдаланушы аты</th>
+                                    <th>Аты-жөні</th>
+                                    <th>Электронды пошта</th>
+                                    <th>Тіркелген күні</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for student in students %}
+                                <tr>
+                                    <td>{{ student.username }}</td>
+                                    <td>
+                                        {% if student.first_name or student.last_name %}
+                                            {{ student.first_name }} {{ student.last_name }}
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ student.email|default:"-" }}</td>
+                                    <td>{{ student.date_joined|date:"d.m.Y" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <h5>Студенттер жоқ</h5>
+                        <p class="text-muted">Бұл группада әлі студенттер жоқ</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>Тесттер</h5>
+                </div>
+                <div class="card-body">
+                    {% if tests %}
+                    <div class="list-group list-group-flush">
+                        {% for test in tests %}
+                        <div class="list-group-item">
+                            <h6 class="mb-1">{{ test.title }}</h6>
+                            <small class="text-muted d-block mb-1">
+                                {{ test.questions.count }} сұрақ • {{ test.duration_minutes }} мин
+                            </small>
+                            <small>
+                                {% if test.is_active %}
+                                <span class="badge bg-success">Белсенді</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Өшірілген</span>
+                                {% endif %}
+                                <span class="badge bg-{% if test.test_type == 'open' %}info{% else %}primary{% endif %} ms-1">
+                                    {{ test.get_test_type_display }}
+                                </span>
+                            </small>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-3">
+                        <i class="fas fa-file-alt fa-2x text-muted mb-2"></i>
+                        <p class="text-muted mb-0">Тесттер жоқ</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Статистика</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="groupStatsChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i>Группаны өңдеу
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{% url 'edit_group' group.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Группа атауы *</label>
+                        <input type="text" class="form-control" name="group_name" 
+                               value="{{ group.name }}" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-warning">Өзгерістерді сақтау</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Группаны жою
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{% url 'delete_group' group.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Сіз шынымен "<strong>{{ group.name }}</strong>" группасын жойғыңыз келе ме?</p>
+                    <p class="text-danger">
+                        <i class="fas fa-exclamation-circle me-1"></i>
+                        <small>Бұл әрекетті кері қайтару мүмкін емес!</small>
+                    </p>
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Ескерту:</strong> Бұл группада {{ student_count }} студент және {{ test_count }} тест бар.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-danger">Жою</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('groupStatsChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Қаң', 'Ақп', 'Нау', 'Сәу', 'Мам'],
+            datasets: [{
+                label: 'Орташа балл',
+                data: [65, 75, 82, 78, 85],
+                backgroundColor: 'rgba(78, 115, 223, 0.5)',
+                borderColor: 'rgba(78, 115, 223, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,576 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Менің тестерім - Тест Жүйесі{% endblock %}
+
+{% block extra_css %}
+<style>
+    .test-card {
+        transition: all 0.3s;
+        border: 1px solid #e3e6f0;
+    }
+    
+    .test-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        border-color: #4e73df;
+    }
+    
+    .test-badge {
+        font-size: 0.75rem;
+        padding: 4px 8px;
+    }
+    
+    .action-buttons .btn {
+        padding: 4px 8px;
+        margin: 0 2px;
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .stat-badge {
+        font-size: 0.7rem;
+        padding: 2px 6px;
+    }
+    
+    .modal-header.bg-success {
+        background: linear-gradient(135deg, #1cc88a 0%, #13855c 100%);
+    }
+    
+    .modal-header.bg-primary {
+        background: linear-gradient(135deg, #4e73df 0%, #2e59d9 100%);
+    }
+    
+    .modal-header.bg-danger {
+        background: linear-gradient(135deg, #e74a3b 0%, #be2617 100%);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-file-alt me-2"></i>Менің тестерім</h2>
+            <p class="text-muted mb-0">Сіз құрған барлық тестер</p>
+        </div>
+        <div>
+            <a href="{% url 'create_test' %}" class="btn btn-success">
+                <i class="fas fa-plus-circle me-2"></i>Жаңа тест құру
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        {% for test in tests %}
+        <div class="col-xl-4 col-lg-6 col-md-6 mb-4">
+            <div class="card test-card h-100" data-test-id="{{ test.id }}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h5 class="card-title mb-1">{{ test.title }}</h5>
+                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                <span class="badge test-badge bg-{% if test.test_type == 'open' %}info{% else %}success{% endif %}">
+                                    <i class="fas fa-{% if test.test_type == 'open' %}pen{% else %}check-circle{% endif %} me-1"></i>
+                                    {{ test.get_test_type_display }}
+                                </span>
+                                <span class="badge test-badge bg-{% if test.is_active %}success{% else %}secondary{% endif %}">
+                                    <i class="fas fa-{% if test.is_active %}play-circle{% else %}pause-circle{% endif %} me-1"></i>
+                                    {{ test.is_active|yesno:"Белсенді,Өшірілген" }}
+                                </span>
+                                <span class="badge test-badge bg-primary">
+                                    <i class="fas fa-clock me-1"></i>{{ test.duration_minutes }} мин
+                                </span>
+                            </div>
+                        </div>
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 
+                                    type="button" 
+                                    data-bs-toggle="dropdown"
+                                    aria-expanded="false">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item view-test-btn" href="#" 
+                                       data-test-id="{{ test.id }}">
+                                        <i class="fas fa-eye me-2"></i>Толық көру
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item edit-test-btn" href="#"
+                                       data-test-id="{{ test.id }}">
+                                        <i class="fas fa-edit me-2"></i>Өңдеу
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item results-test-btn" href="#"
+                                       data-test-id="{{ test.id }}">
+                                        <i class="fas fa-chart-bar me-2"></i>Нәтижелер
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <a class="dropdown-item text-danger delete-test-btn" href="#"
+                                       data-test-id="{{ test.id }}"
+                                       data-test-title="{{ test.title }}">
+                                        <i class="fas fa-trash me-2"></i>Жою
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <p class="card-text text-muted small mb-3">
+                        {{ test.description|truncatechars:100|default:"Сипаттама жоқ" }}
+                    </p>
+
+                    <div class="test-stats mb-3">
+                        <div class="row text-center">
+                            <div class="col-4">
+                                <div class="h5 mb-0 text-primary">
+                                    {{ test.questions.count }}
+                                </div>
+                                <small class="text-muted">Сұрақ</small>
+                            </div>
+                            <div class="col-4">
+                                <div class="h5 mb-0 text-success">
+                                    {{ test.testresult_set.count }}
+                                </div>
+                                <small class="text-muted">Өтуші</small>
+                            </div>
+                            <div class="col-4">
+                                <div class="h5 mb-0 text-info">
+                                    {{ test.group.name|truncatechars:8 }}
+                                </div>
+                                <small class="text-muted">Группа</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% with avg_score=75 %}
+                    <div class="progress mb-2" style="height: 6px;">
+                        <div class="progress-bar bg-success" style="width: {{ avg_score }}%"></div>
+                    </div>
+                    <small class="text-muted">Орташа нәтиже: {{ avg_score }}%</small>
+                    {% endwith %}
+                </div>
+
+                <div class="card-footer bg-transparent border-top">
+                    <div class="d-flex justify-content-between">
+                        <button class="btn btn-sm btn-outline-primary view-test-btn"
+                                data-test-id="{{ test.id }}">
+                            <i class="fas fa-eye me-1"></i>Көру
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning edit-test-btn"
+                                data-test-id="{{ test.id }}">
+                            <i class="fas fa-edit me-1"></i>Өңдеу
+                        </button>
+                        <a href="{% url 'test_results' test.id %}" class="btn btn-sm btn-outline-info">
+                            <i class="fas fa-chart-bar me-1"></i>Нәтижелер
+                        </a>
+                        <button class="btn btn-sm btn-outline-danger delete-test-btn"
+                                data-test-id="{{ test.id }}"
+                                data-test-title="{{ test.title }}">
+                            <i class="fas fa-trash me-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card border-0 shadow">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-file-alt fa-3x text-muted mb-3"></i>
+                    <h4>Тестер табылмады</h4>
+                    <p class="text-muted mb-4">Әзірге ешқандай тест құрмағансыз</p>
+                    <a href="{% url 'create_test' %}" class="btn btn-primary">
+                        <i class="fas fa-plus-circle me-2"></i>Бірінші тесті құру
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if tests.has_other_pages %}
+    <nav aria-label="Беттер" class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if tests.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ tests.previous_page_number }}" aria-label="Алдыңғы">
+                    <span aria-hidden="true">&laquo;</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            {% for num in tests.paginator.page_range %}
+                {% if tests.number == num %}
+                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                {% elif num > tests.number|add:'-3' and num < tests.number|add:'3' %}
+                <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                {% endif %}
+            {% endfor %}
+            
+            {% if tests.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ tests.next_page_number }}" aria-label="Келесі">
+                    <span aria-hidden="true">&raquo;</span>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+<div class="modal fade" id="viewTestModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-eye me-2"></i>Тестті толық көру
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="viewTestContent">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Жүктелуде...</span>
+                    </div>
+                    <p class="mt-2">Жүктелуде...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Жабу</button>
+                <a href="#" class="btn btn-success" id="viewTestEditBtn">
+                    <i class="fas fa-edit me-2"></i>Өңдеу
+                </a>
+                <a href="#" class="btn btn-info" id="viewTestResultsBtn">
+                    <i class="fas fa-chart-bar me-2"></i>Нәтижелер
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editTestModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i>Тестті өңдеу
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editTestForm" method="POST">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <input type="hidden" id="editTestId" name="test_id">
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Тест атауы <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editTestTitle" name="title" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Сипаттама</label>
+                        <textarea class="form-control" id="editTestDescription" name="description" rows="3"></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Уақыт шегі (минут)</label>
+                            <input type="number" class="form-control" id="editTestDuration" name="duration" 
+                                   min="1" max="180" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Статус</label>
+                            <select class="form-select" id="editTestStatus" name="is_active">
+                                <option value="true">Белсенді</option>
+                                <option value="false">Өшірілген</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Сұрақтарды өңдеу үшін тестті толық көру бетіне өтіңіз.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save me-2"></i>Өзгерістерді сақтау
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteTestModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Тестті жою
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="deleteTestForm" method="POST">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Сіз шынымен "<span id="deleteTestTitle" class="fw-bold"></span>" тестін жойғыңыз келе ме?</p>
+                    <p class="text-danger">
+                        <i class="fas fa-exclamation-circle me-1"></i>
+                        <small>Бұл әрекетті кері қайтару мүмкін емес!</small>
+                    </p>
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Тестпен бірге барлық сұрақтар, жауаптар және нәтижелер жойылады.
+                    </div>
+                    <input type="hidden" id="deleteTestId" name="test_id">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash me-2"></i>Жою
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+
+let currentTestId = null;
+
+
+function showNotification(message, type = 'info') {
+
+    document.querySelectorAll('.custom-notification').forEach(n => n.remove());
+    
+    const notification = document.createElement('div');
+    notification.className = `custom-notification alert alert-${type} alert-dismissible fade show`;
+    notification.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    notification.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.remove();
+        }
+    }, 5000);
+}
+
+document.querySelectorAll('.view-test-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        currentTestId = this.getAttribute('data-test-id');
+        
+        const viewModal = new bootstrap.Modal(document.getElementById('viewTestModal'));
+        viewModal.show();
+        
+        fetch(`/creator/tests/${currentTestId}/`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Тест деректерін алу қатесі');
+                }
+                return response.text();
+            })
+            .then(html => {
+                document.getElementById('viewTestContent').innerHTML = html;
+                
+                document.getElementById('viewTestEditBtn').href = `/creator/tests/${currentTestId}/edit/`;
+                document.getElementById('viewTestResultsBtn').href = `/creator/tests/${currentTestId}/results/`;
+            })
+            .catch(error => {
+                document.getElementById('viewTestContent').innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Тест деректерін жүктеу қатесі: ${error.message}
+                    </div>
+                `;
+            });
+    });
+});
+
+document.querySelectorAll('.edit-test-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        currentTestId = this.getAttribute('data-test-id');
+
+        fetch(`/creator/tests/${currentTestId}/edit/`)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('editTestId').value = data.id;
+                document.getElementById('editTestTitle').value = data.title;
+                document.getElementById('editTestDescription').value = data.description || '';
+                document.getElementById('editTestDuration').value = data.duration_minutes;
+                document.getElementById('editTestStatus').value = data.is_active.toString();
+                
+                document.getElementById('editTestForm').action = `/creator/tests/${currentTestId}/edit/`;
+                
+                const editModal = new bootstrap.Modal(document.getElementById('editTestModal'));
+                editModal.show();
+            })
+            .catch(error => {
+                showNotification('Тест деректерін алу қатесі', 'error');
+                console.error('Қате:', error);
+            });
+    });
+});
+
+document.getElementById('editTestForm')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Сақталуда...';
+    submitBtn.disabled = true;
+    
+    fetch(this.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => {
+        if (response.redirected) {
+            window.location.reload();
+        } else {
+            return response.json().then(data => {
+                throw new Error(data.message || 'Белгісіз қате');
+            });
+        }
+    })
+    .catch(error => {
+        showNotification('Өңдеу қатесі: ' + error.message, 'error');
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+    });
+});
+
+document.querySelectorAll('.delete-test-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        currentTestId = this.getAttribute('data-test-id');
+        const testTitle = this.getAttribute('data-test-title');
+        
+        document.getElementById('deleteTestTitle').textContent = testTitle;
+        document.getElementById('deleteTestId').value = currentTestId;
+        document.getElementById('deleteTestForm').action = `/creator/tests/${currentTestId}/delete/`;
+        
+        const deleteModal = new bootstrap.Modal(document.getElementById('deleteTestModal'));
+        deleteModal.show();
+    });
+});
+
+document.getElementById('deleteTestForm')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Жойылуда...';
+    submitBtn.disabled = true;
+    
+    fetch(this.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => {
+        if (response.redirected) {
+            window.location.reload();
+        } else {
+            return response.json().then(data => {
+                throw new Error(data.message || 'Белгісіз қате');
+            });
+        }
+    })
+    .catch(error => {
+        showNotification('Жою қатесі: ' + error.message, 'error');
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+        
+        const deleteModal = bootstrap.Modal.getInstance(document.getElementById('deleteTestModal'));
+        deleteModal.hide();
+    });
+});
+
+document.querySelectorAll('.results-test-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const testId = this.getAttribute('data-test-id');
+        
+        window.location.href = `/creator/tests/${testId}/results/`;
+    });
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    const cards = document.querySelectorAll('.test-card');
+    cards.forEach((card, index) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        
+        setTimeout(() => {
+            card.style.transition = 'opacity 0.5s, transform 0.5s';
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0)';
+        }, index * 100);
+    });
+});
+
+function filterTests() {
+    const searchInput = document.getElementById('searchTests');
+    if (!searchInput) return;
+    
+    searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const cards = document.querySelectorAll('.test-card');
+        
+        cards.forEach(card => {
+            const title = card.querySelector('.card-title').textContent.toLowerCase();
+            const description = card.querySelector('.card-text').textContent.toLowerCase();
+            
+            if (title.includes(searchTerm) || description.includes(searchTerm)) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    filterTests();
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const searchInput = document.getElementById('searchTests');
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.dispatchEvent(new Event('input'));
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block title %}Тіркелу - Тест Жүйесі{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-success text-white py-3">
+                    <h4 class="mb-0 text-center"><i class="fas fa-user-plus me-2"></i>Жаңа аккаунт тіркеу</h4>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST">
+                        {% csrf_token %}
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Пайдаланушы аты *</label>
+                                <input type="text" class="form-control" name="username" required 
+                                       placeholder="Логин енгізіңіз">
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Электронды пошта *</label>
+                                <input type="email" class="form-control" name="email" required
+                                       placeholder="email@мысал.kz">
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Құпия сөз *</label>
+                                <input type="password" class="form-control" name="password1" required>
+                                <small class="text-muted">Кемінде 8 символ</small>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Құпия сөзді қайталаңыз *</label>
+                                <input type="password" class="form-control" name="password2" required>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Рөл *</label>
+                                <select class="form-select" name="role" required>
+                                    <option value="">Рөлді таңдаңыз</option>
+                                    <option value="student">Студент</option>
+                                    <option value="creator">Тест құраушы</option>
+                                    <option value="admin">Админ</option>
+                                </select>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Группа *</label>
+                                <select class="form-select" name="group" required>
+                                    <option value="">Группаны таңдаңыз</option>
+                                    {% for group in groups %}
+                                    <option value="{{ group.id }}">{{ group.name }}</option>
+                                    {% empty %}
+                                    <option value="">Группалар жоқ</option>
+                                    {% endfor %}
+                                </select>
+                                <small class="text-muted">Админ группа құрғанша тіркелу мүмкін емес</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-check mb-4">
+                            <input class="form-check-input" type="checkbox" id="terms" required>
+                            <label class="form-check-label" for="terms">
+                                Мен <a href="#" class="text-decoration-none">пайдалану шарттарымен</a> келісемін
+                            </label>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="fas fa-user-plus me-2"></i>Тіркелу
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <div class="text-center mt-4 pt-3 border-top">
+                        <p class="mb-0">Аккаунтыңыз бар ма? 
+                            <a href="{% url 'login' %}" class="text-decoration-none fw-bold">Кіру</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const roleSelect = document.querySelector('select[name="role"]');
+    const groupSelect = document.querySelector('select[name="group"]');
+    
+    roleSelect.addEventListener('change', function() {
+        if (this.value === 'student') {
+            groupSelect.required = true;
+            groupSelect.disabled = false;
+        } else {
+            groupSelect.required = false;
+            groupSelect.disabled = false;
+        }
+    });
+    
+    const groupOptions = groupSelect.querySelectorAll('option');
+    if (groupOptions.length <= 1) { 
+        const submitBtn = document.querySelector('button[type="submit"]');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>Группалар жоқ';
+
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-warning mt-3';
+        alertDiv.innerHTML = `
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <strong>Тіркелу мүмкін емес!</strong> Админ алдымен группа құруы керек.
+        `;
+        groupSelect.parentNode.appendChild(alertDiv);
+    }
+});
+</script>
+{% endblock %}

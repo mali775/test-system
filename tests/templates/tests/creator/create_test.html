@@ -1,0 +1,1089 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Тест құру - Тест Жүйесі{% endblock %}
+
+{% block extra_css %}
+<style>
+    .step-indicator {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 2rem;
+        position: relative;
+    }
+    
+    .step-indicator::before {
+        content: '';
+        position: absolute;
+        top: 15px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background-color: #e3e6f0;
+        z-index: 1;
+    }
+    
+    .step {
+        position: relative;
+        z-index: 2;
+        text-align: center;
+        flex: 1;
+    }
+    
+    .step-circle {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background-color: #e3e6f0;
+        color: #6c757d;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 0.5rem;
+        font-weight: bold;
+        transition: all 0.3s;
+    }
+    
+    .step.active .step-circle {
+        background-color: #4e73df;
+        color: white;
+        box-shadow: 0 0 0 5px rgba(78, 115, 223, 0.2);
+    }
+    
+    .step.completed .step-circle {
+        background-color: #1cc88a;
+        color: white;
+    }
+    
+    .step-label {
+        font-size: 0.875rem;
+        color: #6c757d;
+    }
+    
+    .step.active .step-label {
+        color: #4e73df;
+        font-weight: 600;
+    }
+    
+    .question-card {
+        border: 1px solid #e3e6f0;
+        border-radius: 10px;
+        margin-bottom: 1.5rem;
+        overflow: hidden;
+        transition: all 0.3s;
+    }
+    
+    .question-card:hover {
+        border-color: #4e73df;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+    }
+    
+    .question-card .card-header {
+        background-color: #f8f9fc;
+        padding: 1rem 1.5rem;
+        cursor: move;
+    }
+    
+    .question-card .card-body {
+        padding: 1.5rem;
+    }
+    
+    .answer-row {
+        display: flex;
+        align-items: center;
+        margin-bottom: 0.75rem;
+        padding: 0.75rem;
+        border-radius: 6px;
+        background-color: #f8f9fc;
+        transition: all 0.2s;
+        border: 1px solid #e3e6f0;
+    }
+    
+    .answer-row:hover {
+        background-color: #eef2ff;
+        border-color: #4e73df;
+    }
+    
+    .answer-row.selected {
+        background-color: #e7f4ff;
+        border-color: #4e73df;
+    }
+    
+    .correct-answer:checked ~ .form-check-label {
+        font-weight: bold;
+        color: #198754;
+    }
+    
+    .preview-panel {
+        position: sticky;
+        top: 20px;
+        max-height: calc(100vh - 100px);
+        overflow-y: auto;
+    }
+    
+    .test-summary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 1.5rem;
+        border-radius: 10px;
+        margin-bottom: 1.5rem;
+    }
+    
+    .notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        min-width: 300px;
+        animation: slideInRight 0.3s ease;
+    }
+    
+    @keyframes slideInRight {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateX(-20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+    
+    .question-card {
+        animation: slideIn 0.3s ease forwards;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow mb-4">
+                <div class="card-header bg-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h3 class="mb-0"><i class="fas fa-plus-circle me-2 text-primary"></i>Жаңа тест құру</h3>
+                        <a href="{% url 'creator_tests' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-times me-1"></i>Болдырмау
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="step-indicator">
+                        <div class="step active" id="step1">
+                            <div class="step-circle">1</div>
+                            <div class="step-label">Негізгі ақпарат</div>
+                        </div>
+                        <div class="step" id="step2">
+                            <div class="step-circle">2</div>
+                            <div class="step-label">Сұрақтар қосу</div>
+                        </div>
+                        <div class="step" id="step3">
+                            <div class="step-circle">3</div>
+                            <div class="step-label">Қарап шығу</div>
+                        </div>
+                    </div>
+                    
+                    <div id="step1-content" class="step-content active">
+                        <form id="basicInfoForm">
+                            {% csrf_token %}
+                            <div class="row">
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label fw-bold">Тест атауы <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control form-control-lg" 
+                                           name="title" required placeholder="Мысалы: Математика - 1 тоқсан"
+                                           id="testTitle">
+                                </div>
+                                
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label fw-bold">Тест түрі <span class="text-danger">*</span></label>
+                                    <select class="form-select form-select-lg" name="test_type" required id="testType">
+                                        <option value="">Таңдаңыз</option>
+                                        <option value="closed" selected>Жабық тест</option>
+                                        <option value="open">Ашық тест</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Сипаттама</label>
+                                <textarea class="form-control" name="description" rows="3" 
+                                          placeholder="Тест туралы қысқаша сипаттама..."
+                                          id="testDescription"></textarea>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-bold">Группа <span class="text-danger">*</span></label>
+                                    <select class="form-select" name="group" required id="testGroup">
+                                        <option value="">Группаны таңдаңыз</option>
+                                        {% for group in groups %}
+                                        <option value="{{ group.id }}">{{ group.name }}</option>
+                                        {% empty %}
+                                        <option value="" disabled>Группалар жоқ</option>
+                                        {% endfor %}
+                                    </select>
+                                    {% if not groups %}
+                                    <div class="alert alert-warning mt-2">
+                                        <i class="fas fa-exclamation-triangle me-2"></i>
+                                        Админ сізге группа тағайындауы керек
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-bold">
+                                        Уақыт шегі (минут) <span class="text-danger">*</span>
+                                        <span class="text-muted fw-normal">(0 = шектеусіз)</span>
+                                    </label>
+                                    <input type="number" class="form-control" name="duration" 
+                                           min="0" max="180" value="30" required id="testDuration">
+                                </div>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="is_active" id="isActive" checked>
+                                    <label class="form-check-label fw-bold" for="isActive">
+                                        Тестті бірден белсенді ету
+                                    </label>
+                                </div>
+                                <small class="text-muted">Өшірілген тест студенттерге көрінбейді</small>
+                            </div>
+                            
+                            <div class="d-flex justify-content-between">
+                                <div></div>
+                                <button type="button" class="btn btn-primary btn-lg px-4" onclick="nextStep()">
+                                    Келесі қадам <i class="fas fa-arrow-right ms-2"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <div id="step2-content" class="step-content d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h5 class="mb-0">Сұрақтарды қосу</h5>
+                            <div>
+                                <button type="button" class="btn btn-success btn-sm me-2" onclick="addQuestion()">
+                                    <i class="fas fa-plus me-1"></i>Жаңа сұрақ
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="addSampleQuestions()">
+                                    <i class="fas fa-magic me-1"></i>Мысал сұрақтар
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div id="questions-container">
+                            <div class="text-center py-5" id="no-questions-message">
+                                <i class="fas fa-question-circle fa-3x text-muted mb-3"></i>
+                                <h5>Әзірге сұрақтар жоқ</h5>
+                                <p class="text-muted">Бірінші сұрақты қосыңыз</p>
+                                <button type="button" class="btn btn-primary" onclick="addQuestion()">
+                                    <i class="fas fa-plus me-2"></i>Бірінші сұрақты қосу
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                            <button type="button" class="btn btn-outline-secondary" onclick="prevStep()">
+                                <i class="fas fa-arrow-left me-2"></i>Артқа
+                            </button>
+                            <div>
+                                <button type="button" class="btn btn-outline-success me-2" onclick="addQuestion()">
+                                    <i class="fas fa-plus me-2"></i>Тағы сұрақ қосу
+                                </button>
+                                <button type="button" class="btn btn-primary btn-lg px-4" onclick="nextStep()">
+                                    Қарап шығу <i class="fas fa-eye ms-2"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="step3-content" class="step-content d-none">
+                        <div class="test-summary">
+                            <h4 class="text-white mb-2" id="preview-title">Тест атауы</h4>
+                            <p class="text-white-50 mb-3" id="preview-description">Сипаттама</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <span class="badge bg-light text-dark">
+                                    <i class="fas fa-clock me-1"></i>
+                                    <span id="preview-duration">30</span> минут
+                                </span>
+                                <span class="badge bg-light text-dark" id="preview-type">
+                                    <i class="fas fa-check-circle me-1"></i>Жабық тест
+                                </span>
+                                <span class="badge bg-light text-dark">
+                                    <i class="fas fa-question-circle me-1"></i>
+                                    <span id="question-count">0</span> сұрақ
+                                </span>
+                                <span class="badge bg-light text-dark">
+                                    <i class="fas fa-users me-1"></i>
+                                    <span id="preview-group">Группа</span>
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="card border-0 shadow-sm mb-4">
+                            <div class="card-header bg-white">
+                                <h5 class="mb-0">Тест алдын ала қарау</h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="preview-questions">
+                                    <div class="alert alert-info">
+                                        <i class="fas fa-info-circle me-2"></i>
+                                        Әзірге сұрақтар қосылмаған
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-info d-flex align-items-center">
+                            <i class="fas fa-info-circle me-2 fs-4"></i>
+                            <div>
+                                <strong>Тестті сақтағаннан кейін оны әлі өңдеуге болады.</strong><br>
+                                <small>Тест құрылған соң "Менің тестерім" бөлімінде өңдеуге болады.</small>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-outline-secondary px-4" onclick="prevStep()">
+                                <i class="fas fa-arrow-left me-2"></i>Артқа
+                            </button>
+                            <div>
+                                <button type="button" class="btn btn-outline-danger me-2 px-4" onclick="resetForm()">
+                                    <i class="fas fa-times me-2"></i>Болдырмау
+                                </button>
+                                <button type="button" class="btn btn-success btn-lg px-4" onclick="submitTest()">
+                                    <i class="fas fa-save me-2"></i>Тестті сақтау
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="preview-panel">
+                <div class="card border-0 shadow mb-4">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><i class="fas fa-lightbulb me-2 text-warning"></i>Кеңестер</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-light border">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            <strong>Әр тестке 5-10 сұрақ қосыңыз</strong>
+                            <small class="d-block text-muted mt-1">Бұл оптималды уақыт пен тиімділік</small>
+                        </div>
+                        
+                        <div class="alert alert-light border">
+                            <i class="fas fa-clock text-warning me-2"></i>
+                            <strong>Уақытты нақты белгілеңіз</strong>
+                            <small class="d-block text-muted mt-1">Орташа сұраққа 1-2 минуттан есептеңіз</small>
+                        </div>
+                        
+                        <div class="alert alert-light border">
+                            <i class="fas fa-balance-scale text-info me-2"></i>
+                            <strong>Сұрақ деңгейін әртүрлі құрыңыз</strong>
+                            <small class="d-block text-muted mt-1">Оңай, орташа және қиын сұрақтар</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card border-0 shadow">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-bar me-2 text-info"></i>Статистика</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6 mb-3">
+                                <div class="h4 mb-1 text-primary" id="stat-questions">0</div>
+                                <small class="text-muted">Сұрақтар</small>
+                            </div>
+                            <div class="col-6 mb-3">
+                                <div class="h4 mb-1 text-success" id="stat-answers">0</div>
+                                <small class="text-muted">Жауаптар</small>
+                            </div>
+                            <div class="col-6">
+                                <div class="h4 mb-1 text-danger" id="stat-correct">0</div>
+                                <small class="text-muted">Дұрыс жауаптар</small>
+                            </div>
+                            <div class="col-6">
+                                <div class="h4 mb-1 text-warning" id="stat-time">0</div>
+                                <small class="text-muted">Минут</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<template id="question-template">
+    <div class="question-card card mb-3" data-question-id="">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+                <i class="fas fa-grip-vertical text-muted me-3 handle" style="cursor: move;"></i>
+                <h6 class="mb-0 question-number">Сұрақ #1</h6>
+            </div>
+            <div>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeQuestion(this)">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Сұрақ мәтіні <span class="text-danger">*</span></label>
+                <textarea class="form-control question-text" rows="3" required 
+                          placeholder="Сұрақтың мәтінін енгізіңіз..."></textarea>
+            </div>
+            
+            <div class="answers-container mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label mb-0">Жауаптар <span class="text-danger">*</span></label>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="addAnswer(this)">
+                        <i class="fas fa-plus me-1"></i>Жауап қосу
+                    </button>
+                </div>
+                
+                <div class="no-answers text-center py-3">
+                    <i class="fas fa-exclamation-circle text-muted mb-2"></i>
+                    <p class="text-muted mb-0">Әзірге жауаптар жоқ</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<template id="answer-template">
+    <div class="answer-row">
+        <div class="handle me-2" style="cursor: move;">
+            <i class="fas fa-grip-vertical text-muted"></i>
+        </div>
+        <div class="form-check me-2">
+            <input class="form-check-input correct-answer" type="checkbox" name="correct">
+            <label class="form-check-label">
+                <small>Дұрыс</small>
+            </label>
+        </div>
+        <div class="flex-grow-1 me-2">
+            <input type="text" class="form-control form-control-sm answer-text" 
+                   placeholder="Жауап мәтіні" required>
+        </div>
+        <div>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeAnswer(this)">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+</template>
+
+<script>
+let questionCount = 0;
+let currentStep = 1;
+let sortableInstance = null;
+
+function nextStep() {
+    if (validateStep(currentStep)) {
+        document.getElementById(`step${currentStep}`).classList.remove('active');
+        document.getElementById(`step${currentStep}`).classList.add('completed');
+        document.getElementById(`step${currentStep}-content`).classList.remove('active');
+        document.getElementById(`step${currentStep}-content`).classList.add('d-none');
+        
+        currentStep++;
+        
+        document.getElementById(`step${currentStep}`).classList.add('active');
+        document.getElementById(`step${currentStep}-content`).classList.remove('d-none');
+        document.getElementById(`step${currentStep}-content`).classList.add('active');
+        
+        if (currentStep === 3) {
+            updatePreview();
+        }
+        
+        showNotification('Қадам сәтті өтті!', 'success');
+    }
+}
+
+function prevStep() {
+    document.getElementById(`step${currentStep}`).classList.remove('active');
+    document.getElementById(`step${currentStep}-content`).classList.remove('active');
+    document.getElementById(`step${currentStep}-content`).classList.add('d-none');
+    
+    currentStep--;
+    
+    document.getElementById(`step${currentStep}`).classList.add('active');
+    document.getElementById(`step${currentStep}-content`).classList.remove('d-none');
+    document.getElementById(`step${currentStep}-content`).classList.add('active');
+}
+
+function validateStep(step) {
+    switch(step) {
+        case 1:
+            const title = document.getElementById('testTitle').value.trim();
+            const testType = document.getElementById('testType').value;
+            const group = document.getElementById('testGroup').value;
+            
+            if (!title) {
+                showNotification('Тест атауын енгізіңіз!', 'error');
+                document.getElementById('testTitle').focus();
+                return false;
+            }
+            
+            if (!testType) {
+                showNotification('Тест түрін таңдаңыз!', 'error');
+                return false;
+            }
+            
+            if (!group) {
+                showNotification('Группаны таңдаңыз!', 'error');
+                return false;
+            }
+            
+            return true;
+            
+        case 2:
+            if (questionCount === 0) {
+                showNotification('Кемінде бір сұрақ қосу керек!', 'error');
+                return false;
+            }
+            
+            const questions = document.querySelectorAll('.question-card');
+            let isValid = true;
+            
+            questions.forEach((q, index) => {
+                const text = q.querySelector('.question-text').value.trim();
+                if (!text) {
+                    showNotification(`${index + 1}-ші сұрақты толтырыңыз!`, 'error');
+                    q.querySelector('.question-text').focus();
+                    isValid = false;
+                    return;
+                }
+                
+                const testType = document.getElementById('testType').value;
+                if (testType === 'closed') {
+                    const answers = q.querySelectorAll('.answer-text');
+                    const hasAnswers = answers.length > 0;
+                    const hasCorrect = Array.from(q.querySelectorAll('.correct-answer')).some(cb => cb.checked);
+                    
+                    if (!hasAnswers) {
+                        showNotification(`${index + 1}-ші сұраққа жауап қосыңыз!`, 'error');
+                        isValid = false;
+                        return;
+                    }
+                    
+                    if (!hasCorrect) {
+                        showNotification(`${index + 1}-ші сұраққа дұрыс жауапты белгілеңіз!`, 'error');
+                        isValid = false;
+                        return;
+                    }
+                    
+                    answers.forEach((a, aIndex) => {
+                        if (!a.value.trim()) {
+                            showNotification(`${index + 1}-ші сұрақтың ${aIndex + 1}-ші жауабын толтырыңыз!`, 'error');
+                            a.focus();
+                            isValid = false;
+                        }
+                    });
+                }
+            });
+            
+            return isValid;
+            
+        default:
+            return true;
+    }
+}
+
+function addQuestion() {
+    questionCount++;
+    
+    const template = document.getElementById('question-template');
+    const clone = template.content.cloneNode(true);
+    const questionCard = clone.querySelector('.question-card');
+    
+    questionCard.setAttribute('data-question-id', questionCount);
+    questionCard.querySelector('.question-number').textContent = `Сұрақ #${questionCount}`;
+    
+    const container = document.getElementById('questions-container');
+    const noQuestionsMsg = document.getElementById('no-questions-message');
+    
+    if (noQuestionsMsg) {
+        noQuestionsMsg.remove();
+    }
+    
+    container.appendChild(clone);
+    
+    questionCard.style.opacity = '0';
+    questionCard.style.transform = 'translateX(-20px)';
+    
+    setTimeout(() => {
+        questionCard.style.transition = 'opacity 0.3s, transform 0.3s';
+        questionCard.style.opacity = '1';
+        questionCard.style.transform = 'translateX(0)';
+    }, 10);
+
+    const testType = document.getElementById('testType').value;
+    if (testType === 'open') {
+        const answersContainer = questionCard.querySelector('.answers-container');
+        answersContainer.innerHTML = `
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>
+                Бұл ашық сұрақ. Студент жауабын мәтін ретінде енгізеді.
+            </div>
+        `;
+    }
+    
+    updateStatistics();
+    initSortable();
+}
+
+function removeQuestion(button) {
+    const questionCard = button.closest('.question-card');
+    
+    questionCard.style.opacity = '0';
+    questionCard.style.transform = 'translateX(20px)';
+    
+    setTimeout(() => {
+        questionCard.remove();
+        questionCount--;
+        
+        const questions = document.querySelectorAll('.question-card');
+        questions.forEach((q, index) => {
+            q.querySelector('.question-number').textContent = `Сұрақ #${index + 1}`;
+        });
+        
+        if (questionCount === 0) {
+            const container = document.getElementById('questions-container');
+            container.innerHTML = `
+                <div class="text-center py-5" id="no-questions-message">
+                    <i class="fas fa-question-circle fa-3x text-muted mb-3"></i>
+                    <h5>Әзірге сұрақтар жоқ</h5>
+                    <p class="text-muted">Бірінші сұрақты қосыңыз</p>
+                    <button type="button" class="btn btn-primary" onclick="addQuestion()">
+                        <i class="fas fa-plus me-2"></i>Бірінші сұрақты қосу
+                    </button>
+                </div>
+            `;
+        }
+        
+        updateStatistics();
+        showNotification('Сұрақ жойылды', 'info');
+    }, 300);
+}
+
+function addAnswer(button) {
+    const questionCard = button.closest('.question-card');
+    const answersContainer = questionCard.querySelector('.answers-container');
+    const noAnswers = answersContainer.querySelector('.no-answers');
+    
+    if (noAnswers) {
+        noAnswers.remove();
+    }
+    
+    const template = document.getElementById('answer-template');
+    const clone = template.content.cloneNode(true);
+    
+    answersContainer.appendChild(clone);
+    updateStatistics();
+    initSortable();
+    
+    const newAnswer = answersContainer.querySelector('.answer-row:last-child .answer-text');
+    newAnswer.focus();
+}
+
+function removeAnswer(button) {
+    const answerRow = button.closest('.answer-row');
+    const questionCard = button.closest('.question-card');
+    
+    answerRow.style.opacity = '0';
+    answerRow.style.transform = 'translateX(20px)';
+    
+    setTimeout(() => {
+        answerRow.remove();
+        
+        const answersContainer = questionCard.querySelector('.answers-container');
+        const answers = answersContainer.querySelectorAll('.answer-row');
+        
+        if (answers.length === 0) {
+            answersContainer.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label mb-0">Жауаптар <span class="text-danger">*</span></label>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="addAnswer(this)">
+                        <i class="fas fa-plus me-1"></i>Жауап қосу
+                    </button>
+                </div>
+                <div class="no-answers text-center py-3">
+                    <i class="fas fa-exclamation-circle text-muted mb-2"></i>
+                    <p class="text-muted mb-0">Әзірге жауаптар жоқ</p>
+                </div>
+            `;
+        }
+        
+        updateStatistics();
+    }, 300);
+}
+
+function addSampleQuestions() {
+    const sampleQuestions = [
+        {
+            text: "Қазақстанның астанасы қала?",
+            answers: [
+                { text: "Астана", correct: true },
+                { text: "Алматы", correct: false },
+                { text: "Шымкент", correct: false },
+                { text: "Қарағанды", correct: false }
+            ]
+        },
+        {
+            text: "2 + 2 нешеге тең?",
+            answers: [
+                { text: "3", correct: false },
+                { text: "4", correct: true },
+                { text: "5", correct: false }
+            ]
+        },
+        {
+            text: "Су 100°C температурада неге айналады?",
+            answers: [
+                { text: "Мұз", correct: false },
+                { text: "Бу", correct: true },
+                { text: "Май", correct: false }
+            ]
+        }
+    ];
+    
+    sampleQuestions.forEach((q, index) => {
+        setTimeout(() => {
+            addQuestion();
+            
+            const questions = document.querySelectorAll('.question-card');
+            const lastQuestion = questions[questions.length - 1];
+            
+
+            lastQuestion.querySelector('.question-text').value = q.text;
+            
+
+            q.answers.forEach(answer => {
+                const addBtn = lastQuestion.querySelector('button[onclick="addAnswer(this)"]');
+                if (addBtn) {
+                    addAnswer(addBtn);
+                    
+
+                    const answerRows = lastQuestion.querySelectorAll('.answer-row');
+                    const lastAnswer = answerRows[answerRows.length - 1];
+                    
+
+                    lastAnswer.querySelector('.answer-text').value = answer.text;
+                    
+
+                    if (answer.correct) {
+                        lastAnswer.querySelector('.correct-answer').checked = true;
+                    }
+                }
+            });
+        }, index * 300);
+    });
+    
+    showNotification('3 мысал сұрақ қосылды!', 'success');
+}
+
+function updateStatistics() {
+    const totalQuestions = questionCount;
+    const totalAnswers = document.querySelectorAll('.answer-text').length;
+    const correctAnswers = document.querySelectorAll('.correct-answer:checked').length;
+    const duration = document.getElementById('testDuration').value || 0;
+    
+    document.getElementById('stat-questions').textContent = totalQuestions;
+    document.getElementById('stat-answers').textContent = totalAnswers;
+    document.getElementById('stat-correct').textContent = correctAnswers;
+    document.getElementById('stat-time').textContent = duration;
+}
+
+function updatePreview() {
+    const title = document.getElementById('testTitle').value;
+    const description = document.getElementById('testDescription').value;
+    const duration = document.getElementById('testDuration').value;
+    const testType = document.getElementById('testType').value;
+    const groupSelect = document.getElementById('testGroup');
+    const groupName = groupSelect.options[groupSelect.selectedIndex].text;
+    
+    document.getElementById('preview-title').textContent = title || 'Тест атауы';
+    document.getElementById('preview-description').textContent = description || 'Сипаттама';
+    document.getElementById('preview-duration').textContent = duration;
+    document.getElementById('question-count').textContent = questionCount;
+    document.getElementById('preview-group').textContent = groupName || 'Группа таңдалмаған';
+    
+    const typeBadge = document.getElementById('preview-type');
+    if (testType === 'open') {
+        typeBadge.innerHTML = '<i class="fas fa-pen me-1"></i>Ашық тест';
+        typeBadge.className = 'badge bg-info text-dark';
+    } else {
+        typeBadge.innerHTML = '<i class="fas fa-check-circle me-1"></i>Жабық тест';
+        typeBadge.className = 'badge bg-success text-dark';
+    }
+    
+    const previewContainer = document.getElementById('preview-questions');
+    previewContainer.innerHTML = '';
+    
+    const questions = document.querySelectorAll('.question-card');
+    
+    if (questions.length === 0) {
+        previewContainer.innerHTML = `
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                Әзірге сұрақтар қосылмаған
+            </div>
+        `;
+        return;
+    }
+    
+    questions.forEach((q, index) => {
+        const questionText = q.querySelector('.question-text').value;
+        const testType = document.getElementById('testType').value;
+        
+        const questionDiv = document.createElement('div');
+        questionDiv.className = 'preview-question';
+        
+        if (testType === 'open') {
+            questionDiv.innerHTML = `
+                <h6 class="mb-2">${index + 1}. ${questionText || 'Сұрақ мәтіні'}</h6>
+                <div class="alert alert-info py-2 mb-0">
+                    <i class="fas fa-pen me-1"></i>Ашық жауап
+                </div>
+            `;
+        } else {
+            const answers = q.querySelectorAll('.answer-row');
+            let answersHtml = '';
+            
+            answers.forEach((a, aIndex) => {
+                const text = a.querySelector('.answer-text').value;
+                const isCorrect = a.querySelector('.correct-answer').checked;
+                const letter = String.fromCharCode(65 + aIndex);
+                
+                answersHtml += `
+                    <div class="form-check ${isCorrect ? 'text-success fw-bold' : 'text-muted'}">
+                        <input class="form-check-input" type="radio" disabled ${isCorrect ? 'checked' : ''}>
+                        <label class="form-check-label">
+                            ${letter}. ${text || 'Жауап мәтіні'}
+                            ${isCorrect ? '<span class="badge bg-success ms-2">Дұрыс</span>' : ''}
+                        </label>
+                    </div>
+                `;
+            });
+            
+            questionDiv.innerHTML = `
+                <h6 class="mb-2">${index + 1}. ${questionText || 'Сұрақ мәтіні'}</h6>
+                <div class="mt-2">
+                    ${answersHtml}
+                </div>
+            `;
+        }
+        
+        previewContainer.appendChild(questionDiv);
+    });
+}
+
+function initSortable() {
+    if (sortableInstance) {
+        sortableInstance.destroy();
+    }
+    
+    const questionsContainer = document.getElementById('questions-container');
+    sortableInstance = Sortable.create(questionsContainer, {
+        animation: 150,
+        handle: '.handle',
+        ghostClass: 'sortable-ghost',
+        dragClass: 'sortable-drag',
+        onEnd: function() {
+            const questions = document.querySelectorAll('.question-card');
+            questions.forEach((q, index) => {
+                q.querySelector('.question-number').textContent = `Сұрақ #${index + 1}`;
+            });
+        }
+    });
+}
+
+function submitTest() {
+    if (!validateStep(3)) {
+        return;
+    }
+
+    const testData = {
+        title: document.getElementById('testTitle').value,
+        description: document.getElementById('testDescription').value,
+        test_type: document.getElementById('testType').value,
+        group: document.getElementById('testGroup').value,
+        duration_minutes: parseInt(document.getElementById('testDuration').value) || 30,
+        is_active: document.getElementById('isActive').checked,
+        questions: []
+    };
+
+    const questionCards = document.querySelectorAll('.question-card');
+    questionCards.forEach((card, index) => {
+        const question = {
+            text: card.querySelector('.question-text').value,
+            order: index,
+            answers: []
+        };
+        
+        if (testData.test_type === 'closed') {
+            const answerRows = card.querySelectorAll('.answer-row');
+            answerRows.forEach(row => {
+                question.answers.push({
+                    text: row.querySelector('.answer-text').value,
+                    is_correct: row.querySelector('.correct-answer').checked
+                });
+            });
+        }
+        
+        testData.questions.push(question);
+    });
+    
+    const submitBtn = document.querySelector('button[onclick="submitTest()"]');
+    const originalText = submitBtn.innerHTML;
+    const originalClass = submitBtn.className;
+    
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Сақталуда...';
+    submitBtn.className = 'btn btn-secondary btn-lg px-4';
+    submitBtn.disabled = true;
+    
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    fetch('{% url "create_test" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify(testData)
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            showNotification(data.message, 'success');
+            
+            submitBtn.innerHTML = '<i class="fas fa-check me-2"></i>Сақталды!';
+            submitBtn.className = 'btn btn-success btn-lg px-4';
+
+            setTimeout(() => {
+                window.location.href = data.redirect_url || '{% url "creator_tests" %}';
+            }, 2000);
+        } else {
+            showNotification(data.message || 'Қате орын алды', 'error');
+            submitBtn.innerHTML = originalText;
+            submitBtn.className = originalClass;
+            submitBtn.disabled = false;
+        }
+    })
+    .catch(error => {
+        console.error('Қате:', error);
+        showNotification('Сервер қатесі: ' + error.message, 'error');
+        submitBtn.innerHTML = originalText;
+        submitBtn.className = originalClass;
+        submitBtn.disabled = false;
+    });
+}
+
+function resetForm() {
+    if (confirm('Барлық енгізілген ақпарат жойылады. Жалғастырасыз ба?')) {
+        window.location.reload();
+    }
+}
+
+function showNotification(message, type) {
+    const oldNotifications = document.querySelectorAll('.custom-notification');
+    oldNotifications.forEach(n => n.remove());
+    
+    const notification = document.createElement('div');
+    notification.className = `custom-notification alert alert-${type} alert-dismissible fade show`;
+    notification.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    notification.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.remove();
+        }
+    }, 5000);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+
+    updateStatistics();
+    
+    document.getElementById('testType').addEventListener('change', function() {
+        const isOpen = this.value === 'open';
+
+        document.querySelectorAll('.question-card').forEach(card => {
+            const answersContainer = card.querySelector('.answers-container');
+            
+            if (isOpen) {
+                answersContainer.innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Бұл ашық сұрақ. Студент жауабын мәтін ретінде енгізеді.
+                    </div>
+                `;
+            } else {
+                answersContainer.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">Жауаптар <span class="text-danger">*</span></label>
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="addAnswer(this)">
+                            <i class="fas fa-plus me-1"></i>Жауап қосу
+                        </button>
+                    </div>
+                    <div class="no-answers text-center py-3">
+                        <i class="fas fa-exclamation-circle text-muted mb-2"></i>
+                        <p class="text-muted mb-0">Әзірге жауаптар жоқ</p>
+                    </div>
+                `;
+            }
+        });
+        
+        updateStatistics();
+        showNotification(`Тест түрі "${this.value === 'open' ? 'Ашық' : 'Жабық'}" болып өзгертілді`, 'info');
+    });
+    
+    ['testTitle', 'testDescription', 'testDuration'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', updateStatistics);
+    });
+    
+    document.addEventListener('keydown', function(e) {
+        if (e.ctrlKey && e.key === 'Enter' && currentStep === 2) {
+            addQuestion();
+        }
+    });
+    
+    if (typeof Sortable === 'undefined') {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js';
+        script.onload = initSortable;
+        document.head.appendChild(script);
+    } else {
+        initSortable();
+    }
+});
+</script>
+{% endblock %}

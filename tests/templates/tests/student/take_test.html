@@ -1,0 +1,180 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Тест өту{% endblock %}
+
+{% block extra_css %}
+<style>
+    .test-container {
+        max-width: 800px;
+        margin: 0 auto;
+    }
+    
+    .question-card {
+        margin-bottom: 30px;
+        border-left: 4px solid var(--primary-color);
+    }
+    
+    .answer-option {
+        padding: 15px;
+        margin-bottom: 10px;
+        border: 1px solid #dee2e6;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    
+    .answer-option:hover {
+        background-color: rgba(78, 115, 223, 0.1);
+        border-color: var(--primary-color);
+    }
+    
+    .answer-option.selected {
+        background-color: rgba(78, 115, 223, 0.2);
+        border-color: var(--primary-color);
+    }
+    
+    .answer-radio {
+        display: none;
+    }
+    
+    .timer-container {
+        position: sticky;
+        top: 0;
+        background: white;
+        z-index: 1000;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        margin-bottom: 20px;
+    }
+    
+    [data-bs-theme="dark"] .timer-container {
+        background: #2a3042;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="test-container">
+    <div class="timer-container">
+        <div class="d-flex justify-content-between align-items-center">
+            <h3>{{ test.title }}</h3>
+            <div class="timer" id="timer">00:00</div>
+        </div>
+        <div class="progress mt-2">
+            <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%"></div>
+        </div>
+    </div>
+    
+    <form id="testForm" method="POST">
+        {% csrf_token %}
+        <input type="hidden" name="time_remaining" id="timeRemaining" value="{{ duration }}">
+        
+        {% for question in questions %}
+        <div class="card question-card" id="question-{{ question.id }}">
+            <div class="card-body">
+                <h5 class="card-title">Сұрақ {{ forloop.counter }}</h5>
+                <p class="card-text">{{ question.text }}</p>
+                
+                {% if test.test_type == 'closed' %}
+                    {% for answer in question.answers.all %}
+                    <div class="answer-option" onclick="selectAnswer(this, '{{ question.id }}', '{{ answer.id }}')">
+                        <input type="radio" class="answer-radio" 
+                               name="question_{{ question.id }}" 
+                               value="{{ answer.id }}" 
+                               id="answer_{{ answer.id }}">
+                        <label for="answer_{{ answer.id }}" class="mb-0" style="cursor: pointer;">
+                            {{ answer.text }}
+                        </label>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="form-group">
+                        <textarea class="form-control" 
+                                  name="question_{{ question.id }}" 
+                                  rows="4" 
+                                  placeholder="Жауабыңызды осы жерге жазыңыз..."></textarea>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+        
+        <div class="d-flex justify-content-between mt-4">
+            <button type="button" class="btn btn-secondary" onclick="window.history.back()">
+                <i class="fas fa-arrow-left"></i> Артқа
+            </button>
+            <button type="submit" class="btn btn-success" id="submitBtn">
+                <i class="fas fa-paper-plane"></i> Тестті аяқтау
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let timeLeft = {{ duration }};
+    let timerInterval;
+    
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timeRemaining').value = timeLeft;
+            
+
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            document.getElementById('timer').textContent = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+
+            const totalTime = {{ duration }};
+            const progress = ((totalTime - timeLeft) / totalTime) * 100;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                document.getElementById('testForm').submit();
+            }
+            
+            if (timeLeft <= 300) {
+                document.getElementById('timer').style.color = 'var(--danger-color)';
+                document.getElementById('timer').classList.add('timer-warning');
+            }
+        }, 1000);
+    }
+    
+    function selectAnswer(element, questionId, answerId) {
+        const questionDiv = document.getElementById(`question-${questionId}`);
+        const allOptions = questionDiv.querySelectorAll('.answer-option');
+        allOptions.forEach(opt => opt.classList.remove('selected'));
+        
+        element.classList.add('selected');
+
+        const radio = document.getElementById(`answer_${answerId}`);
+        radio.checked = true;
+
+        element.classList.add('success-animation');
+        setTimeout(() => {
+            element.classList.remove('success-animation');
+        }, 1000);
+    }
+    
+    document.getElementById('testForm').addEventListener('submit', function(e) {
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Жіберілуде...';
+        submitBtn.disabled = true;
+    });
+    
+    window.addEventListener('beforeunload', function(e) {
+        if (timeLeft > 0) {
+            e.preventDefault();
+            e.returnValue = 'Тестті аяқтамай шыққыңыз келетініне сенімдісіз бе?';
+        }
+    });
+    
+    document.addEventListener('DOMContentLoaded', startTimer);
+</script>
+{% endblock %}

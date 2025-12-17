@@ -1,0 +1,250 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Группаларды басқару - Тест Жүйесі{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-users me-2"></i>Группаларды басқару</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newGroupModal">
+        <i class="fas fa-plus me-2"></i>Жаңа группа
+    </button>
+</div>
+
+<div class="row">
+    {% for group in groups %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm h-100 hover-card" data-group-id="{{ group.id }}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h5 class="card-title mb-1">{{ group.name }}</h5>
+                        <div class="badge bg-primary">ID: {{ group.id }}</div>
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 
+                                type="button" 
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li>
+                                <a class="dropdown-item group-detail-btn" href="#" 
+                                   data-group-id="{{ group.id }}">
+                                    <i class="fas fa-eye me-2"></i>Толығырақ
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item group-edit-btn" href="#" 
+                                   data-group-id="{{ group.id }}"
+                                   data-group-name="{{ group.name }}">
+                                    <i class="fas fa-edit me-2"></i>Өңдеу
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item text-danger group-delete-btn" href="#"
+                                   data-group-id="{{ group.id }}"
+                                   data-group-name="{{ group.name }}">
+                                    <i class="fas fa-trash me-2"></i>Жою
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="d-flex justify-content-between mb-3">
+                    <div class="text-center">
+                        <div class="h4 mb-0">{{ group.user_count|default:0 }}</div>
+                        <small class="text-muted">Студент</small>
+                    </div>
+                    <div class="text-center">
+                        <div class="h4 mb-0">{{ group.test_count|default:0 }}</div>
+                        <small class="text-muted">Тест</small>
+                    </div>
+                </div>
+                
+                <div class="progress mb-2" style="height: 8px;">
+                    {% with avg_score=70 %}
+                    <div class="progress-bar bg-success" style="width: {{ avg_score }}%"></div>
+                    {% endwith %}
+                </div>
+                <small class="text-muted">Орташа балл: 78.5%</small>
+            </div>
+            <div class="card-footer bg-transparent border-top">
+                <button class="btn btn-sm btn-outline-primary w-100 group-detail-btn"
+                        data-group-id="{{ group.id }}">
+                    <i class="fas fa-eye me-2"></i>Толығырақ
+                </button>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="card border-0 shadow">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                <h4>Группалар табылмады</h4>
+                <p class="text-muted mb-0">Бірінші группаны құрыңыз</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="modal fade" id="newGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus me-2"></i>Жаңа группа құру
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{% url 'admin_groups' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Группа атауы *</label>
+                        <input type="text" class="form-control" name="group_name" required 
+                               placeholder="Мысалы: 11-А сынып">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Сипаттама</label>
+                        <textarea class="form-control" name="description" rows="3" 
+                                  placeholder="Группа туралы қысқаша сипаттама..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-primary">Құру</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i>Группаны өңдеу
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editGroupForm" method="POST">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Группа атауы *</label>
+                        <input type="text" class="form-control" id="editGroupName" name="group_name" required>
+                        <input type="hidden" id="editGroupId" name="group_id">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-warning">Өзгерістерді сақтау</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Группаны жою
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="deleteGroupForm" method="POST">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Сіз шынымен "<span id="deleteGroupName"></span>" группасын жойғыңыз келе ме?</p>
+                    <p class="text-danger">
+                        <i class="fas fa-exclamation-circle me-1"></i>
+                        <small>Бұл әрекетті кері қайтару мүмкін емес!</small>
+                    </p>
+                    <input type="hidden" id="deleteGroupId" name="group_id">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-danger">Жою</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.hover-card {
+    transition: transform 0.3s, box-shadow 0.3s;
+}
+.hover-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1) !important;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const cards = document.querySelectorAll('.hover-card');
+    cards.forEach((card, index) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        
+        setTimeout(() => {
+            card.style.transition = 'opacity 0.5s, transform 0.5s';
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0)';
+        }, index * 100);
+    });
+    
+    document.querySelectorAll('.group-detail-btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const groupId = this.getAttribute('data-group-id') || 
+                           this.closest('.card').getAttribute('data-group-id');
+            
+            if (groupId) {
+                window.location.href = `/admin/groups/${groupId}/`;
+            }
+        });
+    });
+    
+    document.querySelectorAll('.group-edit-btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const groupId = this.getAttribute('data-group-id');
+            const groupName = this.getAttribute('data-group-name');
+            
+            document.getElementById('editGroupId').value = groupId;
+            document.getElementById('editGroupName').value = groupName;
+            document.getElementById('editGroupForm').action = `/admin/groups/${groupId}/edit/`;
+            
+            const editModal = new bootstrap.Modal(document.getElementById('editGroupModal'));
+            editModal.show();
+        });
+    });
+    
+    document.querySelectorAll('.group-delete-btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const groupId = this.getAttribute('data-group-id');
+            const groupName = this.getAttribute('data-group-name');
+            
+            document.getElementById('deleteGroupId').value = groupId;
+            document.getElementById('deleteGroupName').textContent = groupName;
+            document.getElementById('deleteGroupForm').action = `/admin/groups/${groupId}/delete/`;
+            
+            const deleteModal = new bootstrap.Modal(document.getElementById('deleteGroupModal'));
+            deleteModal.show();
+        });
+    });
+});
+</script>
+{% endblock %}

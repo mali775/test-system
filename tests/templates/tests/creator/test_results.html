@@ -1,0 +1,368 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}{{ test.title }} - Нәтижелер - Тест Жүйесі{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="{% url 'creator_tests' %}" class="btn btn-outline-secondary btn-sm mb-2">
+                <i class="fas fa-arrow-left me-1"></i>Тестерге оралу
+            </a>
+            <h2 class="mb-1">{{ test.title }}</h2>
+            <p class="text-muted mb-0">Тест нәтижелері</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'view_test' test.id %}" class="btn btn-outline-primary">
+                <i class="fas fa-eye me-1"></i>Тестті көру
+            </a>
+            <a href="{% url 'edit_test' test.id %}" class="btn btn-outline-warning">
+                <i class="fas fa-edit me-1"></i>Өңдеу
+            </a>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-start-primary border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-primary text-uppercase mb-1">
+                                Барлық нәтижелер
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ total_results }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-users fa-2x text-primary opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-start-success border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-success text-uppercase mb-1">
+                                Орташа балл
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ avg_score|floatformat:1 }}%</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-chart-line fa-2x text-success opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-start-info border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-info text-uppercase mb-1">
+                                Ең жоғары балл
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ best_score|floatformat:1 }}%</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-trophy fa-2x text-info opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-start-warning border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-warning text-uppercase mb-1">
+                                Ең төменгі балл
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ worst_score|floatformat:1 }}%</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-exclamation-triangle fa-2x text-warning opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Нәтижелер тізімі</h5>
+            <div class="d-flex gap-2">
+                <div class="input-group" style="width: 250px;">
+                    <input type="text" class="form-control" placeholder="Студентті іздеу..." 
+                           id="searchResults" value="{{ search_query }}">
+                    <button class="btn btn-outline-secondary" type="button" id="searchBtn">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" 
+                            data-bs-toggle="dropdown">
+                        <i class="fas fa-sort me-1"></i>Сұрыптау
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="?sort=-completed_at">Соңғы нәтижелер</a></li>
+                        <li><a class="dropdown-item" href="?sort=completed_at">Ертерек нәтижелер</a></li>
+                        <li><a class="dropdown-item" href="?sort=-score">Жоғары балл</a></li>
+                        <li><a class="dropdown-item" href="?sort=score">Төмен балл</a></li>
+                        <li><a class="dropdown-item" href="?sort=student">Студент бойынша (A-Z)</a></li>
+                        <li><a class="dropdown-item" href="?sort=-student">Студент бойынша (Z-A)</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if results %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Студент</th>
+                            <th>Балл</th>
+                            <th>Дұрыс жауаптар</th>
+                            <th>Уақыт</th>
+                            <th>Аяқталған уақыты</th>
+                            <th>Әрекеттер</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in results %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="avatar-circle bg-primary text-white me-3">
+                                        {{ result.student.username|first|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold">{{ result.student.username }}</div>
+                                        <small class="text-muted">
+                                            {% if result.student.first_name or result.student.last_name %}
+                                                {{ result.student.first_name }} {{ result.student.last_name }}
+                                            {% else %}
+                                                Аты-жөні көрсетілмеген
+                                            {% endif %}
+                                        </small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1 me-2" style="height: 20px;">
+                                        <div class="progress-bar {% if result.score >= 80 %}bg-success{% elif result.score >= 60 %}bg-warning{% else %}bg-danger{% endif %}" 
+                                             style="width: {{ result.score }}%">
+                                        </div>
+                                    </div>
+                                    <div class="fw-bold {% if result.score >= 80 %}text-success{% elif result.score >= 60 %}text-warning{% else %}text-danger{% endif %}">
+                                        {{ result.score|floatformat:1 }}%
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary">{{ result.correct_answers }}/{{ result.total_questions }}</span>
+                            </td>
+                            <td>
+                                <i class="fas fa-clock me-1 text-muted"></i>
+                                {{ result.time_taken }} сек
+                            </td>
+                            <td>
+                                {% if result.completed_at %}
+                                    {{ result.completed_at|date:"d.m.Y H:i" }}
+                                {% else %}
+                                    <span class="text-muted">Аяқталмаған</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="#" class="btn btn-sm btn-outline-primary" title="Толығырақ">
+                                    <i class="fas fa-info-circle"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            {% if results.has_other_pages %}
+            <nav aria-label="Нәтижелер беттері" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if results.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ results.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}" 
+                           aria-label="Алдыңғы">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for num in results.paginator.page_range %}
+                        {% if results.number == num %}
+                        <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                        {% elif num > results.number|add:'-3' and num < results.number|add:'3' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}">
+                                {{ num }}
+                            </a>
+                        </li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if results.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ results.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}" 
+                           aria-label="Келесі">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+            
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                <h4>Нәтижелер жоқ</h4>
+                <p class="text-muted mb-4">Әзірге бұл тестті ешкім өткен жоқ</p>
+                <a href="{% url 'view_test' test.id %}" class="btn btn-primary">
+                    <i class="fas fa-eye me-2"></i>Тестті көру
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    {% if results %}
+    <div class="card shadow mt-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Нәтижелер графигі</h5>
+        </div>
+        <div class="card-body">
+            <canvas id="resultsChart" height="100"></canvas>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.avatar-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchResults');
+    const searchBtn = document.getElementById('searchBtn');
+    
+    function performSearch() {
+        const searchTerm = searchInput.value.trim();
+        const currentUrl = new URL(window.location.href);
+        
+        if (searchTerm) {
+            currentUrl.searchParams.set('search', searchTerm);
+        } else {
+            currentUrl.searchParams.delete('search');
+        }
+        
+        window.location.href = currentUrl.toString();
+    }
+    
+    searchBtn.addEventListener('click', performSearch);
+    searchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            performSearch();
+        }
+    });
+    
+    {% if results %}
+    const ctx = document.getElementById('resultsChart').getContext('2d');
+    
+    const scores = [
+        {% for result in results %}
+        {{ result.score }},
+        {% endfor %}
+    ];
+    
+    const labels = [
+        {% for result in results %}
+        "{{ result.student.username|truncatechars:10 }}",
+        {% endfor %}
+    ];
+    
+    const backgroundColors = scores.map(score => {
+        if (score >= 80) return 'rgba(28, 200, 138, 0.7)';
+        if (score >= 60) return 'rgba(246, 194, 62, 0.7)';
+        return 'rgba(231, 74, 59, 0.7)';
+    });
+    
+    const borderColors = scores.map(score => {
+        if (score >= 80) return 'rgba(28, 200, 138, 1)';
+        if (score >= 60) return 'rgba(246, 194, 62, 1)';
+        return 'rgba(231, 74, 59, 1)';
+    });
+    
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Балл (%)',
+                data: scores,
+                backgroundColor: backgroundColors,
+                borderColor: borderColors,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `Балл: ${context.raw}%`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}

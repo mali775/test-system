@@ -1,0 +1,209 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Тест құраушы панелі - Тест Жүйесі{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-edit me-2"></i>Тест құраушы панелі</h2>
+    <a href="{% url 'create_test' %}" class="btn btn-success">
+        <i class="fas fa-plus-circle me-2"></i>Жаңа тест құру
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card border-start-primary border-3 shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col me-2">
+                        <div class="text-xs fw-bold text-primary text-uppercase mb-1">
+                            Барлық тестер
+                        </div>
+                        <div class="h5 mb-0 fw-bold text-gray-800">{{ total_tests }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-file-alt fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card border-start-success border-3 shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col me-2">
+                        <div class="text-xs fw-bold text-success text-uppercase mb-1">
+                            Белсенді тестер
+                        </div>
+                        <div class="h5 mb-0 fw-bold text-gray-800">{{ active_tests }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-check-circle fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card border-start-info border-3 shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col me-2">
+                        <div class="text-xs fw-bold text-info text-uppercase mb-1">
+                            Орташа өтушілер
+                        </div>
+                        <div class="h5 mb-0 fw-bold text-gray-800">24</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 fw-bold text-primary">
+                    <i class="fas fa-list me-1"></i>Соңғы тестерім
+                </h6>
+                <a href="{% url 'creator_tests' %}" class="btn btn-sm btn-outline-primary">
+                    Барлығын көру <i class="fas fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Тест атауы</th>
+                                <th>Түрі</th>
+                                <th>Группа</th>
+                                <th>Уақыт</th>
+                                <th>Статус</th>
+                                <th>Әрекеттер</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for test in my_tests|slice:":5" %}
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">{{ test.title|truncatechars:30 }}</div>
+                                    <small class="text-muted">{{ test.questions.count }} сұрақ</small>
+                                </td>
+                                <td>
+                                    {% if test.test_type == 'open' %}
+                                    <span class="badge bg-info">Ашық</span>
+                                    {% else %}
+                                    <span class="badge bg-success">Жабық</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ test.group.name }}</td>
+                                <td>{{ test.duration_minutes }} мин</td>
+                                <td>
+                                    {% if test.is_active %}
+                                    <span class="badge bg-success">Белсенді</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Өшірілген</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="#" class="btn btn-outline-primary" title="Көру">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="#" class="btn btn-outline-warning" title="Өңдеу">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a href="#" class="btn btn-outline-danger" title="Жою">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4">
+                                    <i class="fas fa-file-alt fa-3x text-muted mb-3"></i>
+                                    <p class="mb-0">Әзірге тестер жоқ</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 fw-bold text-primary">
+                    <i class="fas fa-chart-line me-1"></i>Тест статистикасы
+                </h6>
+            </div>
+            <div class="card-body">
+                <canvas id="testStatsChart" height="200"></canvas>
+            </div>
+        </div>
+        
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 fw-bold text-primary">
+                    <i class="fas fa-lightbulb me-1"></i>Жеңілдіктер
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Кеңес:</strong> Сұрақтарды әртүрлі деңгейде құрыңыз
+                </div>
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <strong>Кеңес:</strong> Әр тестке 5-10 сұрақ қосыңыз
+                </div>
+                <div class="alert alert-warning">
+                    <i class="fas fa-clock me-2"></i>
+                    <strong>Кеңес:</strong> Тест уақытын нақты белгілеңіз
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('testStatsChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['Қаң', 'Ақп', 'Нау', 'Сәу', 'Мам', 'Мау'],
+            datasets: [{
+                label: 'Құрылған тестер',
+                data: [2, 5, 3, 8, 6, 9],
+                borderColor: '#4e73df',
+                backgroundColor: 'rgba(78, 115, 223, 0.1)',
+                tension: 0.3,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

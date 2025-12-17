@@ -1,0 +1,267 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Тесттер - Тест Жүйесі{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-file-alt me-2"></i>Тесттер тізімі</h2>
+            <p class="text-muted mb-0">Сіздің группаңызға арналған барлық қолжетімді тесттер</p>
+        </div>
+        <div class="dropdown">
+            <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                <i class="fas fa-filter me-2"></i>Сүзгілер
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="?status=all">Барлығы</a></li>
+                <li><a class="dropdown-item" href="?status=available">Қолжетімділер</a></li>
+                <li><a class="dropdown-item" href="?status=completed">Өткендер</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="?type=closed">Жабық тесттер</a></li>
+                <li><a class="dropdown-item" href="?type=open">Ашық тесттер</a></li>
+            </ul>
+        </div>
+    </div>
+
+    {% if tests %}
+    <div class="row">
+        {% for test in tests %}
+        <div class="col-xl-4 col-md-6 mb-4">
+            <div class="card test-card h-100 border-0 shadow-sm">
+                <div class="card-header position-relative border-0 pt-4 pb-0 bg-transparent">
+                    <div class="test-type-badge position-absolute top-0 start-0 m-3">
+                        {% if test.test_type == 'open' %}
+                        <span class="badge bg-info py-2 px-3">
+                            <i class="fas fa-pen me-1"></i>Ашық
+                        </span>
+                        {% else %}
+                        <span class="badge bg-success py-2 px-3">
+                            <i class="fas fa-check-circle me-1"></i>Жабық
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="test-timer-badge position-absolute top-0 end-0 m-3">
+                        <span class="badge bg-warning text-dark py-2 px-3">
+                            <i class="fas fa-clock me-1"></i>{{ test.duration_minutes }} мин
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="card-body pt-5 pb-3">
+                    <h5 class="card-title mb-3">{{ test.title }}</h5>
+                    
+                    <p class="card-text text-muted mb-4">
+                        {{ test.description|truncatechars:120 }}
+                    </p>
+                    
+                    <div class="test-info mb-4">
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="icon-circle bg-primary bg-opacity-10 me-2">
+                                        <i class="fas fa-question-circle text-primary"></i>
+                                    </div>
+                                    <div>
+                                        <small class="text-muted">Сұрақтар</small>
+                                        <div class="fw-bold">{{ test.questions.count }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="icon-circle bg-success bg-opacity-10 me-2">
+                                        <i class="fas fa-users text-success"></i>
+                                    </div>
+                                    <div>
+                                        <small class="text-muted">Өтушілер</small>
+                                        <div class="fw-bold">{{ test.testresult_set.count }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="progress mb-3" style="height: 6px;">
+                        <div class="progress-bar bg-primary" style="width: 75%"></div>
+                    </div>
+                    <small class="text-muted">Орташа нәтиже: 78.5%</small>
+                </div>
+                
+                <div class="card-footer bg-transparent border-top-0 pt-0">
+                    {% if test in completed_tests %}
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="text-success">
+                            <i class="fas fa-check-circle me-1"></i>
+                            <small>Өтілген</small>
+                        </div>
+                        <a href="{% url 'test_result' test.testresult_set.last.id %}" class="btn btn-outline-success btn-sm">
+                            Нәтижені көру
+                        </a>
+                    </div>
+                    {% else %}
+                    <div class="d-grid">
+                        <a href="{% url 'take_test' test.id %}" class="btn btn-primary btn-lg">
+                            <i class="fas fa-play-circle me-2"></i>Тестті бастау
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if tests.has_other_pages %}
+    <nav aria-label="Беттер" class="mt-5">
+        <ul class="pagination justify-content-center">
+            {% if tests.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ tests.previous_page_number }}" aria-label="Алдыңғы">
+                    <span aria-hidden="true">&laquo;</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            {% for num in tests.paginator.page_range %}
+                {% if tests.number == num %}
+                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                {% elif num > tests.number|add:'-3' and num < tests.number|add:'3' %}
+                <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                {% endif %}
+            {% endfor %}
+            
+            {% if tests.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ tests.next_page_number }}" aria-label="Келесі">
+                    <span aria-hidden="true">&raquo;</span>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+    
+    {% else %}
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card border-0 shadow">
+                <div class="card-body text-center py-5">
+                    <div class="empty-state-icon mb-4">
+                        <i class="fas fa-file-alt fa-4x text-muted"></i>
+                    </div>
+                    <h3 class="mb-3">Қолжетімді тестер жоқ</h3>
+                    <p class="text-muted mb-4">
+                        Сіздің группаңызға әзірге тест тағайындалмаған немесе барлық тестерді өттіңіз.
+                    </p>
+                    <a href="{% url 'dashboard' %}" class="btn btn-primary">
+                        <i class="fas fa-arrow-left me-2"></i>Басқару тақтасына оралу
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.test-card {
+    transition: all 0.3s ease;
+    border: 1px solid #e3e6f0;
+    overflow: hidden;
+}
+
+.test-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1) !important;
+    border-color: #4e73df;
+}
+
+.test-card .card-header {
+    min-height: 60px;
+}
+
+.icon-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.test-type-badge .badge,
+.test-timer-badge .badge {
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+.empty-state-icon {
+    opacity: 0.6;
+}
+
+[data-bs-theme="dark"] .test-card {
+    border-color: #495057;
+    background-color: #2a3042;
+}
+
+[data-bs-theme="dark"] .test-card:hover {
+    border-color: #4e73df;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3) !important;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.test-card {
+    animation: fadeInUp 0.5s ease forwards;
+    opacity: 0;
+}
+
+.test-card:nth-child(1) { animation-delay: 0.1s; }
+.test-card:nth-child(2) { animation-delay: 0.2s; }
+.test-card:nth-child(3) { animation-delay: 0.3s; }
+.test-card:nth-child(4) { animation-delay: 0.4s; }
+.test-card:nth-child(5) { animation-delay: 0.5s; }
+.test-card:nth-child(6) { animation-delay: 0.6s; }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const cards = document.querySelectorAll('.test-card');
+    cards.forEach((card, index) => {
+        card.style.animationDelay = `${index * 0.1}s`;
+    });
+    
+    function updateTestTimers() {
+        const now = new Date();
+        document.querySelectorAll('.test-timer').forEach(timer => {
+
+        });
+    }
+    
+    setInterval(updateTestTimers, 10000);
+    
+    const startButtons = document.querySelectorAll('a[href*="take_test"]');
+    startButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            if (!confirm('Тестті бастағыңыз келе ме? Уақыт шектеуі бар!' + 
+                        '\n\nТест ұзақтығы: ' + this.closest('.test-card').querySelector('.test-timer-badge').textContent.trim())) {
+                e.preventDefault();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

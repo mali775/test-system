@@ -1,0 +1,437 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Пайдаланушыларды басқару - Тест Жүйесі{% endblock %}
+
+{% block extra_css %}
+<style>
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        background-color: #4e73df;
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 1.2rem;
+    }
+    
+    .role-badge {
+        font-size: 0.8rem;
+        padding: 4px 8px;
+    }
+    
+    .action-buttons .btn {
+        padding: 2px 8px;
+        margin: 0 2px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-users me-2"></i>Пайдаланушыларды басқару</h2>
+            <p class="text-muted mb-0">Жүйедегі барлық пайдаланушыларды басқару</p>
+        </div>
+        <div>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                <i class="fas fa-user-plus me-2"></i>Жаңа пайдаланушы
+            </button>
+        </div>
+    </div>
+
+    <div class="card shadow">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover" id="usersTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Пайдаланушы</th>
+                            <th>Аты-жөні</th>
+                            <th>Электронды пошта</th>
+                            <th>Рөл</th>
+                            <th>Группа</th>
+                            <th>Тіркелген күні</th>
+                            <th>Әрекеттер</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                        <tr data-user-id="{{ user.id }}">
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="user-avatar me-3">
+                                        {{ user.username|first|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold">{{ user.username }}</div>
+                                        {% if user.is_superuser %}
+                                        <span class="badge bg-danger badge-sm">Суперпайдаланушы</span>
+                                        {% endif %}
+                                        {% if user.is_staff %}
+                                        <span class="badge bg-warning text-dark badge-sm">Персонал</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                {% if user.first_name or user.last_name %}
+                                    {{ user.first_name }} {{ user.last_name }}
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ user.email|default:"-" }}</td>
+                            <td>
+                                <span class="badge role-badge bg-{% if user.userprofile.role == 'admin' %}danger{% elif user.userprofile.role == 'creator' %}success{% else %}info{% endif %}">
+                                    {{ user.userprofile.get_role_display }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if user.userprofile.group %}
+                                <span class="badge bg-secondary">{{ user.userprofile.group.name }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ user.date_joined|date:"d.m.Y" }}</td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button class="btn btn-sm btn-outline-primary edit-user-btn"
+                                            data-user-id="{{ user.id }}"
+                                            title="Өңдеу">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    {% if user != request.user %}
+                                    <button class="btn btn-sm btn-outline-danger delete-user-btn"
+                                            data-user-id="{{ user.id }}"
+                                            data-username="{{ user.username }}"
+                                            title="Жою">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                    {% else %}
+                                    <button class="btn btn-sm btn-outline-secondary" disabled title="Өзіңізді жоя алмайсыз">
+                                        <i class="fas fa-ban"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="fas fa-users fa-3x mb-3"></i>
+                                    <h5>Пайдаланушылар табылмады</h5>
+                                    <p>Бірінші пайдаланушыны қосыңыз</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="createUserModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-user-plus me-2"></i>Жаңа пайдаланушы қосу
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{% url 'create_user' %}" id="createUserForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Пайдаланушы аты *</label>
+                            <input type="text" class="form-control" name="username" required
+                                   placeholder="Логин енгізіңіз">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Электронды пошта</label>
+                            <input type="email" class="form-control" name="email"
+                                   placeholder="email@мысал.kz">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Аты</label>
+                            <input type="text" class="form-control" name="first_name"
+                                   placeholder="Аты">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Тегі</label>
+                            <input type="text" class="form-control" name="last_name"
+                                   placeholder="Тегі">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Құпия сөз *</label>
+                            <input type="password" class="form-control" name="password" required
+                                   placeholder="Кемінде 8 символ">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Құпия сөзді қайталаңыз *</label>
+                            <input type="password" class="form-control" name="password2" required
+                                   placeholder="Құпия сөзді қайталаңыз">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Рөл *</label>
+                            <select class="form-select" name="role" required>
+                                <option value="">Рөлді таңдаңыз</option>
+                                {% for value, label in roles %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Группа</label>
+                            <select class="form-select" name="group">
+                                <option value="">Группаны таңдаңыз</option>
+                                {% for group in groups %}
+                                <option value="{{ group.id }}">{{ group.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-user-plus me-2"></i>Қосу
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit me-2"></i>Пайдаланушыны өңдеу
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="editUserForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <input type="hidden" id="editUserId" name="user_id">
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Пайдаланушы аты *</label>
+                            <input type="text" class="form-control" id="editUsername" name="username" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Электронды пошта</label>
+                            <input type="email" class="form-control" id="editEmail" name="email">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Аты</label>
+                            <input type="text" class="form-control" id="editFirstName" name="first_name">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Тегі</label>
+                            <input type="text" class="form-control" id="editLastName" name="last_name">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Рөл *</label>
+                            <select class="form-select" id="editRole" name="role" required>
+                                {% for value, label in roles %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Группа</label>
+                            <select class="form-select" id="editGroup" name="group">
+                                <option value="">Группасыз</option>
+                                {% for group in groups %}
+                                <option value="{{ group.id }}">{{ group.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Құпия сөзді өзгерту үшін "Құпия сөзді өзгерту" түймесін басыңыз.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Өзгерістерді сақтау
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Пайдаланушыны жою
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="deleteUserForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Сіз шынымен "<span id="deleteUsername" class="fw-bold"></span>" пайдаланушысын жойғыңыз келе ме?</p>
+                    <p class="text-danger">
+                        <i class="fas fa-exclamation-circle me-1"></i>
+                        <small>Бұл әрекетті кері қайтару мүмкін емес!</small>
+                    </p>
+                    <input type="hidden" id="deleteUserId" name="user_id">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Бас тарту</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash me-2"></i>Жою
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('createUserForm')?.addEventListener('submit', function(e) {
+        const password = this.querySelector('input[name="password"]').value;
+        const password2 = this.querySelector('input[name="password2"]').value;
+        
+        if (password !== password2) {
+            e.preventDefault();
+            alert('Құпия сөздер сәйкес келмейді!');
+            return false;
+        }
+        
+        if (password.length < 8) {
+            e.preventDefault();
+            alert('Құпия сөз кемінде 8 символ болуы керек!');
+            return false;
+        }
+        
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Құрылуда...';
+        submitBtn.disabled = true;
+    });
+    
+    document.querySelectorAll('.edit-user-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const userId = this.getAttribute('data-user-id');
+            
+            fetch(`/admin/users/${userId}/edit/`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('editUserId').value = data.id;
+                    document.getElementById('editUsername').value = data.username;
+                    document.getElementById('editEmail').value = data.email;
+                    document.getElementById('editFirstName').value = data.first_name;
+                    document.getElementById('editLastName').value = data.last_name;
+                    document.getElementById('editRole').value = data.role;
+                    document.getElementById('editGroup').value = data.group_id || '';
+                    
+                    document.getElementById('editUserForm').action = `/admin/users/${userId}/edit/`;
+
+                    const editModal = new bootstrap.Modal(document.getElementById('editUserModal'));
+                    editModal.show();
+                })
+                .catch(error => {
+                    console.error('Қате:', error);
+                    alert('Пайдаланушы деректерін алу қатесі');
+                });
+        });
+    });
+    
+    document.querySelectorAll('.delete-user-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const userId = this.getAttribute('data-user-id');
+            const username = this.getAttribute('data-username');
+            
+            document.getElementById('deleteUserId').value = userId;
+            document.getElementById('deleteUsername').textContent = username;
+            document.getElementById('deleteUserForm').action = `/admin/users/${userId}/delete/`;
+
+            const deleteModal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
+            deleteModal.show();
+        });
+    });
+
+    document.getElementById('editUserForm')?.addEventListener('submit', function(e) {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Сақталуда...';
+        submitBtn.disabled = true;
+    });
+    
+    document.getElementById('deleteUserForm')?.addEventListener('submit', function(e) {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Жойылуда...';
+        submitBtn.disabled = true;
+    });
+
+    const table = document.getElementById('usersTable');
+    if (table) {
+        const headers = table.querySelectorAll('th');
+        headers.forEach((header, index) => {
+            if (index < headers.length - 1) { 
+                header.style.cursor = 'pointer';
+                header.addEventListener('click', () => {
+                    sortTable(index);
+                });
+            }
+        });
+    }
+    
+    function sortTable(column) {
+        const table = document.getElementById('usersTable');
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        
+        rows.sort((a, b) => {
+            const aText = a.children[column].textContent.trim().toLowerCase();
+            const bText = b.children[column].textContent.trim().toLowerCase();
+            
+            if (aText < bText) return -1;
+            if (aText > bText) return 1;
+            return 0;
+        });
+        
+        // Жолдарды қайта орналастыру
+        rows.forEach(row => tbody.appendChild(row));
+    }
+});
+</script>
+{% endblock %}

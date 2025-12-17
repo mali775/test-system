@@ -1,0 +1,544 @@
+{% extends 'tests/base.html' %}
+{% load static %}
+
+{% block title %}Админ панелі - Тест Жүйесі{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card {
+        border-radius: 10px;
+        transition: all 0.3s;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+    
+    .chart-container {
+        position: relative;
+        height: 300px;
+        width: 100%;
+    }
+    
+    .recent-activity-item {
+        padding: 10px 0;
+        border-bottom: 1px solid #e3e6f0;
+    }
+    
+    .recent-activity-item:last-child {
+        border-bottom: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-tachometer-alt me-2"></i>Админ панелі</h2>
+        <div class="text-muted">
+            Соңғы жаңарту: {% now "d.m.Y H:i" %}
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card stat-card border-start-primary border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-primary text-uppercase mb-1">
+                                Пайдаланушылар
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ total_users }}</div>
+                            <div class="mt-2 mb-0 text-muted text-xs">
+                                <span class="text-success me-2">
+                                    <i class="fas fa-users"></i>
+                                    {{ role_distribution.0.count|default:0 }} админ
+                                </span>
+                                <span class="text-info">
+                                    <i class="fas fa-graduation-cap"></i>
+                                    {{ role_distribution.2.count|default:0 }} студент
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-users fa-2x text-primary opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card stat-card border-start-success border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-success text-uppercase mb-1">
+                                Группалар
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ total_groups }}</div>
+                            <div class="mt-2 mb-0 text-muted text-xs">
+                                <span class="text-success me-2">
+                                    <i class="fas fa-user-graduate"></i>
+                                    Орташа студент: {% widthratio total_users total_groups 1 %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-layer-group fa-2x text-success opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card stat-card border-start-info border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-info text-uppercase mb-1">
+                                Тесттер
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ total_tests }}</div>
+                            <div class="mt-2 mb-0 text-muted text-xs">
+                                <span class="text-success me-2">
+                                    <i class="fas fa-check-circle"></i>
+                                    {{ test_stats.active }} белсенді
+                                </span>
+                                <span class="text-warning">
+                                    <i class="fas fa-pen"></i>
+                                    {{ test_stats.open }} ашық
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-file-alt fa-2x text-info opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card stat-card border-start-warning border-3 shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col me-2">
+                            <div class="text-xs fw-bold text-warning text-uppercase mb-1">
+                                Нәтижелер
+                            </div>
+                            <div class="h5 mb-0 fw-bold text-gray-800">{{ total_results }}</div>
+                            <div class="mt-2 mb-0 text-muted text-xs">
+                                <span class="text-success me-2">
+                                    <i class="fas fa-chart-line"></i>
+                                    Орташа балл: 78.5%
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-chart-bar fa-2x text-warning opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+
+        <div class="col-xl-8 col-lg-7">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                    <h6 class="m-0 fw-bold text-primary">
+                        <i class="fas fa-user-plus me-1"></i>Соңғы 30 күндегі тіркелулер
+                    </h6>
+                    <div class="dropdown no-arrow">
+                        <a class="dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-end shadow">
+                            <a class="dropdown-item" href="{% url 'admin_users' %}">Барлық пайдаланушылар</a>
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item" href="#" onclick="refreshChart('registrationsChart')">Жаңарту</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="registrationsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 fw-bold text-primary">
+                        <i class="fas fa-chart-line me-1"></i>Соңғы 7 күндегі тест нәтижелері
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="resultsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-5">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 fw-bold text-primary">
+                        <i class="fas fa-chart-pie me-1"></i>Рөлдер бойынша бөлініс
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="roleChart"></canvas>
+                    </div>
+                    <div class="mt-4 text-center small">
+                        <span class="me-3">
+                            <i class="fas fa-circle text-primary"></i> Админ
+                        </span>
+                        <span class="me-3">
+                            <i class="fas fa-circle text-success"></i> Тест құраушы
+                        </span>
+                        <span class="me-3">
+                            <i class="fas fa-circle text-info"></i> Студент
+                        </span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card shadow">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 fw-bold text-primary">
+                        <i class="fas fa-bell me-1"></i>Соңғы әрекеттер
+                    </h6>
+                    <a href="#" class="btn btn-sm btn-outline-primary" onclick="loadRecentActivities()">
+                        <i class="fas fa-sync-alt"></i>
+                    </a>
+                </div>
+                <div class="card-body">
+                    <div id="recentActivities">
+                        <div class="recent-activity-item">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-primary bg-opacity-10 rounded-circle p-2 me-3">
+                                    <i class="fas fa-user-plus text-primary"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">Жаңа пайдаланушы тіркелді</div>
+                                    <small class="text-muted">2 минут бұрын</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="recent-activity-item">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-success bg-opacity-10 rounded-circle p-2 me-3">
+                                    <i class="fas fa-file-alt text-success"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">Жаңа тест құрылды</div>
+                                    <small class="text-muted">1 сағат бұрын</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="recent-activity-item">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-info bg-opacity-10 rounded-circle p-2 me-3">
+                                    <i class="fas fa-graduation-cap text-info"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">Тест нәтижесі енгізілді</div>
+                                    <small class="text-muted">3 сағат бұрын</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="recent-activity-item">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-warning bg-opacity-10 rounded-circle p-2 me-3">
+                                    <i class="fas fa-users text-warning"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">Жаңа группа құрылды</div>
+                                    <small class="text-muted">5 сағат бұрын</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="recent-activity-item">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-danger bg-opacity-10 rounded-circle p-2 me-3">
+                                    <i class="fas fa-chart-bar text-danger"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">Статистика жаңартылды</div>
+                                    <small class="text-muted">1 күн бұрын</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card shadow mt-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 fw-bold text-primary">
+                        <i class="fas fa-chart-bar me-1"></i>Жылдам статистика
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-4 mb-3">
+                            <div class="h4 mb-0 text-primary">{{ test_stats.active }}</div>
+                            <small class="text-muted">Белсенді тест</small>
+                        </div>
+                        <div class="col-4 mb-3">
+                            <div class="h4 mb-0 text-success">{{ test_stats.closed }}</div>
+                            <small class="text-muted">Жабық тест</small>
+                        </div>
+                        <div class="col-4 mb-3">
+                            <div class="h4 mb-0 text-info">{{ test_stats.open }}</div>
+                            <small class="text-muted">Ашық тест</small>
+                        </div>
+                        <div class="col-6">
+                            <div class="h4 mb-0 text-warning">
+                                {% if total_users > 0 %}
+                                    {% widthratio total_results total_users 1 %}
+                                {% else %}
+                                    0
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">Орташа тест/пайдаланушы</small>
+                        </div>
+                        <div class="col-6">
+                            <div class="h4 mb-0 text-danger">
+                                {% if total_tests > 0 %}
+                                    {% widthratio total_results total_tests 1 %}
+                                {% else %}
+                                    0
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">Орташа нәтиже/тест</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const roleCtx = document.getElementById('roleChart').getContext('2d');
+    
+    const roleData = {
+        labels: ['Админ', 'Тест құраушы', 'Студент'],
+        datasets: [{
+            data: [
+                {{ role_distribution.0.count|default:0 }},
+                {{ role_distribution.1.count|default:0 }},
+                {{ role_distribution.2.count|default:0 }}
+            ],
+            backgroundColor: ['#4e73df', '#1cc88a', '#36b9cc'],
+            hoverBackgroundColor: ['#2e59d9', '#17a673', '#2c9faf'],
+            borderWidth: 2,
+            borderColor: '#fff'
+        }]
+    };
+    
+    new Chart(roleCtx, {
+        type: 'doughnut',
+        data: roleData,
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.label || '';
+                            const value = context.raw || 0;
+                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                            return `${label}: ${value} (${percentage}%)`;
+                        }
+                    }
+                }
+            },
+            cutout: '70%'
+        }
+    });
+    
+    const regCtx = document.getElementById('registrationsChart').getContext('2d');
+    new Chart(regCtx, {
+        type: 'line',
+        data: {
+            labels: {{ reg_dates|safe }},
+            datasets: [{
+                label: 'Тіркелулер',
+                data: {{ reg_counts|safe }},
+                borderColor: '#4e73df',
+                backgroundColor: 'rgba(78, 115, 223, 0.05)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#4e73df',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    },
+                    grid: {
+                        display: true,
+                        drawBorder: false
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    mode: 'index',
+                    intersect: false
+                }
+            }
+        }
+    });
+
+    const resultsCtx = document.getElementById('resultsChart').getContext('2d');
+    new Chart(resultsCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ week_dates|safe }},
+            datasets: [{
+                label: 'Тест нәтижелері',
+                data: {{ week_counts|safe }},
+                backgroundColor: 'rgba(28, 200, 138, 0.6)',
+                borderColor: 'rgba(28, 200, 138, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    },
+                    grid: {
+                        display: true,
+                        drawBorder: false
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+    
+    window.refreshChart = function(chartId) {
+        const charts = {
+            'registrationsChart': registrationsChart,
+            'resultsChart': resultsChart,
+            'roleChart': roleChart
+        };
+        
+        if (charts[chartId]) {
+            charts[chartId].update();
+        }
+    };
+    
+    window.loadRecentActivities = function() {
+        const container = document.getElementById('recentActivities');
+        const refreshBtn = container.parentElement.querySelector('.btn');
+        
+        refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        refreshBtn.disabled = true;
+
+        fetch('/api/recent-activities/')
+            .then(response => response.json())
+            .then(data => {
+                container.innerHTML = data.activities.map(activity => `
+                    <div class="recent-activity-item">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-${activity.color} bg-opacity-10 rounded-circle p-2 me-3">
+                                <i class="fas fa-${activity.icon} text-${activity.color}"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold">${activity.title}</div>
+                                <small class="text-muted">${activity.time}</small>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+                refreshBtn.disabled = false;
+                
+                showNotification('Әрекеттер жаңартылды', 'success');
+            })
+            .catch(error => {
+                console.error('Қате:', error);
+                refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+                refreshBtn.disabled = false;
+                showNotification('Жүктеу қатесі', 'error');
+            });
+    };
+    
+    function showNotification(message, type) {
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+        alert.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        alert.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(alert);
+        
+        setTimeout(() => {
+            alert.remove();
+        }, 3000);
+    }
+    
+
+    setInterval(() => {
+        if (document.visibilityState === 'visible') {
+            refreshChart('registrationsChart');
+            refreshChart('resultsChart');
+        }
+    }, 30000);
+});
+</script>
+{% endblock %}
